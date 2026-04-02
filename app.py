@@ -20,12 +20,11 @@ def index():
 # 請根據你的 MySQL 設定修改 'root' 和 'password'
 #app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:admin1234@localhost:3306/ecommerce'
 #app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-#db = SQLAlchemy(app)
 # --- 改用SQLlite ---
 basedir = os.path.abspath(os.path.dirname(__file__))
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'data.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-
+db = SQLAlchemy(app)
 
 # --- 資料模型 (Model) 定義 ---
 class Order(db.Model):
