@@ -1,0 +1,12 @@
+# 忽略環境變數檔案
+.env
+
+# 忽略 Python 快取與虛擬環境
+__pycache__/
+*.pyc
+venv/
+.vscode/
+
+# 忽略資料庫檔案 (如果是本地 SQLite)
+instance/
+*.db

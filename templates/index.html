@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>電商訂單管理系統</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { padding: 20px; background-color: #f8f9fa; }
+        .container { max-width: 900px; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 class="mb-4 text-center">📦 電商訂單管理系統</h2>
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-primary shadow-sm">
+            <div class="card-body">
+                <h6 class="card-title">總訂單數</h6>
+                <h2 id="totalOrders">0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-success shadow-sm">
+            <div class="card-body">
+                <h6 class="card-title">總銷售金額</h6>
+                <h2 id="totalRevenue">$0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-warning shadow-sm">
+            <div class="card-body">
+                <h6 class="card-title">待處理訂單</h6>
+                <h2 id="pendingOrders">0</h2>
+            </div>
+        </div>
+    </div>
+</div>
+    <div class="card mb-4">
+        <div class="card-header">新增訂單</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3"><input type="text" id="custName" class="form-control" placeholder="客戶姓名"></div>
+                <div class="col-md-3"><input type="text" id="prodName" class="form-control" placeholder="商品名稱"></div>
+                <div class="col-md-2"><input type="number" id="qty" class="form-control" placeholder="數量" value="1"></div>
+                <div class="col-md-2"><input type="number" id="price" class="form-control" placeholder="總價"></div>
+                <div class="col-md-2"><button class="btn btn-primary w-100" onclick="createOrder()">送出</button></div>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>客戶</th>
+                <th>商品</th>
+                <th>數量</th>
+                <th>總價</th>
+                <th>狀態</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="orderTable">
+            </tbody>
+    </table>
+</div>
+
+<script>
+    const API_URL = '/api/orders';
+    let editModal;
+    let currentEditId = null;
+
+    // 當網頁載入完成後執行
+    window.onload = () => {
+        fetchOrders(); // 抓取資料
+        // 初始化彈出視窗
+        editModal = new bootstrap.Modal(document.getElementById('editModal'));
+    };
+    const statusColors = {
+        'pending': 'text-bg-warning',
+        'paid': 'text-bg-primary',
+        'shipped': 'text-bg-success',
+        'cancelled': 'text-bg-danger'
+    };
+    // --- 這裡放 fetchOrders, prepareEdit, updateOrder 等函式 ---
+    async function fetchOrders() {
+    const res = await fetch(API_URL);
+    const orders = await res.json();
+    
+    // --- 數據統計邏輯 ---
+    const totalCount = orders.length;
+    
+    // 計算總金額 (排除已取消的訂單)
+    const totalRev = orders
+    .filter(o => o.status !== 'cancelled')
+    .reduce((sum, o) => {
+        // 確保相乘邏輯：單價 * 數量
+        return sum + (o.total_price * o.quantity);
+    }, 0);
+    
+    // 計算待處理 (pending) 的訂單數量
+    const pendingCount = orders.filter(o => o.status === 'pending').length;
+
+    // 更新到網頁元件
+    document.getElementById('totalOrders').innerText = totalCount;
+    document.getElementById('totalRevenue').innerText = `$${totalRev.toLocaleString()}`;
+    document.getElementById('pendingOrders').innerText = pendingCount;
+
+    // --- 原本的表格生成邏輯 ---
+    const tbody = document.getElementById('orderTable');
+    tbody.innerHTML = '';
+    
+    orders.forEach(order => {
+        const badgeClass = statusColors[order.status] || 'text-bg-secondary';
+        tbody.innerHTML += `
+            <tr class="align-middle">
+                <td><strong>#${order.id}</strong></td>
+                <td>${order.customer_name}</td>
+                <td>${order.product_name}</td>
+                <td>${order.quantity}</td>
+                <td>$${order.total_price.toLocaleString()}</td>
+                <td><span class="badge rounded-pill ${badgeClass}">${order.status.toUpperCase()}</span></td>
+                <td>
+                    <button class="btn btn-outline-warning btn-sm" onclick="prepareEdit(${order.id})">修改</button>
+                    <button class="btn btn-outline-danger btn-sm" onclick="deleteOrder(${order.id})">刪除</button>
+                </td>
+            </tr>
+        `;
+    });
+}
+
+        async function prepareEdit(id) {
+            const res = await fetch(`${API_URL}/${id}`);
+            if (res.ok) {
+                const order = await res.json();
+                currentEditId = order.id;
+                document.getElementById('displayId').innerText = order.id;
+                document.getElementById('editCustName').value = order.customer_name;
+                document.getElementById('editProdName').value = order.product_name;
+                document.getElementById('editQty').value = order.quantity;
+                document.getElementById('editPrice').value = order.total_price;
+                document.getElementById('editStatus').value = order.status;
+                editModal.show();
+            }
+        }
+
+        async function updateOrder() {
+            const data = {
+                customer_name: document.getElementById('editCustName').value,
+                product_name: document.getElementById('editProdName').value,
+                quantity: parseInt(document.getElementById('editQty').value),
+                total_price: parseFloat(document.getElementById('editPrice').value),
+                status: document.getElementById('editStatus').value
+            };
+
+            await fetch(`${API_URL}/${currentEditId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            editModal.hide();
+            fetchOrders();
+        }
+
+        async function deleteOrder(id) {
+            if(confirm('確定要刪除嗎？')) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                fetchOrders();
+            }
+        }
+
+    // 2. 新增訂單 (POST)
+    async function createOrder() {
+        const data = {
+            customer_name: document.getElementById('custName').value,
+            product_name: document.getElementById('prodName').value,
+            quantity: parseInt(document.getElementById('qty').value),
+            total_price: parseFloat(document.getElementById('price').value)
+        };
+
+        await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        // 清空輸入框並刷新
+        document.getElementById('custName').value = '';
+        document.getElementById('prodName').value = '';
+        fetchOrders();
+    }
+
+    // 3. 刪除訂單 (DELETE)
+    async function deleteOrder(id) {
+        if(confirm('確定要刪除這筆訂單嗎？')) {
+            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            fetchOrders();
+        }
+    }
+
+
+window.onload = () => {
+    fetchOrders();
+    // 初始化 Bootstrap Modal
+    editModal = new bootstrap.Modal(document.getElementById('editModal'));
+};
+
+// 先抓取單筆資料再開視窗，這樣最準確
+async function prepareEdit(id) {
+    const res = await fetch(`${API_URL}/${id}`);
+    if (res.ok) {
+        const order = await res.json();
+        currentEditId = order.id;
+        
+        // 填入資料
+        document.getElementById('displayId').innerText = order.id;
+        document.getElementById('editCustName').value = order.customer_name;
+        document.getElementById('editProdName').value = order.product_name;
+        document.getElementById('editQty').value = order.quantity;
+        document.getElementById('editPrice').value = order.total_price;
+        document.getElementById('editStatus').value = order.status;
+        
+        // 顯示視窗
+        editModal.show();
+    } else {
+        alert("無法取得訂單資料");
+    }
+}
+</script>
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">修改訂單 #<span id="displayId"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3"><label>客戶姓名</label><input type="text" id="editCustName" class="form-control"></div>
+                <div class="mb-3"><label>商品名稱</label><input type="text" id="editProdName" class="form-control"></div>
+                <div class="mb-3"><label>數量</label><input type="number" id="editQty" class="form-control"></div>
+                <div class="mb-3"><label>總價</label><input type="number" id="editPrice" class="form-control"></div>
+                <div class="mb-3">
+                    <label>訂單狀態</label>
+                    <select id="editStatus" class="form-select">
+                        <option value="pending">等待中 (Pending)</option>
+                        <option value="paid">已付款 (Paid)</option>
+                        <option value="shipped">已出貨 (Shipped)</option>
+                        <option value="cancelled">已取消 (Cancelled)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="updateOrder()">儲存修改</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<div id="ai-assistant" style="position: fixed; bottom: 20px; right: 20px; width: 300px; z-index: 1000;">
+    <div class="card shadow">
+        <div class="card-header bg-dark text-white d-flex justify-content-between">
+            <span>🤖 AI 助理</span>
+            <button class="btn btn-sm btn-close btn-close-white" onclick="document.getElementById('ai-assistant').style.display='none'"></button>
+        </div>
+        <div id="chatBox" class="card-body" style="height: 250px; overflow-y: auto; font-size: 0.9rem;">
+            <div class="text-muted">您可以試著說：「查詢張小明」</div>
+        </div>
+        <div class="card-footer">
+            <div class="input-group">
+                <input type="text" id="chatInput" class="form-control" placeholder="輸入指令...">
+                <button class="btn btn-primary" onclick="sendMessage()">發送</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/chatbox.js"></script>
+</body>
+</html>
