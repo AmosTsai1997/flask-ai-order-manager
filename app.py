@@ -3,6 +3,7 @@ from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 from flask import render_template 
 from ai_agent import handle_ai_chat
+import os
 #from models import Order, db # 假設你的 Model 在這
 
 
@@ -17,10 +18,14 @@ def index():
 # --- 資料庫設定 ---
 # 格式：mysql+pymysql://帳號:密碼@主機地址:埠號/資料庫名稱
 # 請根據你的 MySQL 設定修改 'root' 和 'password'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:admin1234@localhost:3306/ecommerce'
+#app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:admin1234@localhost:3306/ecommerce'
+#app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+#db = SQLAlchemy(app)
+# --- 改用SQLlite ---
+basedir = os.path.abspath(os.path.dirname(__file__))
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'data.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-db = SQLAlchemy(app)
 
 # --- 資料模型 (Model) 定義 ---
 class Order(db.Model):
